@@ -1,4 +1,51 @@
-<!DOCTYPE html>
+import base64
+from PIL import Image, ImageOps
+import io
+
+# Load the image
+img = Image.open("1000200724.jpg")
+
+# Convert to grayscale
+gray = ImageOps.grayscale(img)
+
+# Crop out whitespace around the circular logo
+# Invert to find bounding box of non-white pixels (thresholding light paper texture)
+bw = gray.point(lambda x: 0 if x > 210 else 255, '1')
+bbox = bw.getbbox()
+if bbox:
+    # Add small padding
+    pad = 10
+    w, h = gray.size
+    crop_box = (max(0, bbox[0]-pad), max(0, bbox[1]-pad), min(w, bbox[2]+pad), min(h, bbox[3]+pad))
+    gray = gray.crop(crop_box)
+
+# Enhance contrast and make background pure white so thermal printer doesn't print gray paper texture
+# Any pixel > 200 becomes 255 (pure white), darker pixels get pushed darker for crisp thermal print
+def thermal_curve(p):
+    if p > 200:
+        return 255
+    elif p < 90:
+        return 0
+    else:
+        return int((p - 90) * (255.0 / 110.0))
+
+thermal_img = gray.point(thermal_curve)
+
+# Resize to optimal thermal print width (e.g., 240px wide, high crispness for ~40-45mm on 80mm paper)
+target_width = 240
+aspect_ratio = thermal_img.height / thermal_img.width
+target_height = int(target_width * aspect_ratio)
+thermal_img = thermal_img.resize((target_width, target_height), Image.Resampling.LANCZOS)
+
+# Save as PNG to buffer and encode base64
+buf = io.BytesIO()
+thermal_img.save(buf, format="PNG", optimize=True)
+b64_str = base64.b64encode(buf.getvalue()).decode('utf-8')
+print(f"Length of base64: {len(b64_str)}")
+print(f"Dimensions: {target_width}x{target_height}")
+
+# Read kasir.html from previous context and generate updated kasir.html
+kasir_html = '''<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
@@ -70,6 +117,12 @@
             #thermal-receipt {
                 display: block !important; position: absolute; left: 0; top: 0; width: 80mm;
                 padding: 0; margin: 0; font-family: 'Courier New', Courier, monospace; font-size: 9.5pt; color: #000; background: #fff;
+            }
+            #thermal-receipt img.receipt-logo {
+                width: 42mm;
+                height: auto;
+                display: block;
+                margin: 0 auto 4px auto;
             }
             @page { size: auto; margin: 0mm; }
             .no-print { display: none !important; }
@@ -228,6 +281,7 @@
 
 <!-- STRUK THERMAL (80mm) -->
 <div id="thermal-receipt">
+    <img src="data:image/png;base64,''' + b64_str + '''" alt="Logo Mebel Slamet" class="receipt-logo">
     <div style="text-align: center; font-weight: bold; font-size: 11pt;">MEBEL SLAMET SPRINGBED</div>
     <div style="text-align: center; font-size: 9pt;">
         Jln. Pahlawan Sunaryo no 355, 357 Pandaan<br>
@@ -295,7 +349,7 @@
     let products = [];
     let sales = [];
     let cart = [];
-    let selectedProductIndex = -1; // Menyimpan index produk teridentifikasi
+    let selectedProductIndex = -1;
 
     function toggleStats() {
         const stats = document.getElementById('stats-container');
@@ -356,7 +410,6 @@
         return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(number);
     }
 
-    // 1. Mengisi Opsi Nama Produk Unik (Hanya yang Memiliki Stok > 0)
     function renderProductOptions() {
         const nameSelect = document.getElementById('sale-prod-name');
         nameSelect.innerHTML = '<option value="">-- Pilih Nama Produk --</option>';
@@ -383,7 +436,6 @@
         document.getElementById('sale-price').value = '';
     }
 
-    // 2. Ketiak Nama Produk Dipilih -> Isi Ukuran yang Tersedia
     function onKasirNameChange() {
         const selectedName = document.getElementById('sale-prod-name').value;
         const sizeSelect = document.getElementById('sale-prod-size');
@@ -402,7 +454,6 @@
         sizeSelect.disabled = false;
     }
 
-    // 3. Ketika Ukuran Dipilih -> Isi Ketebalan yang Tersedia
     function onKasirSizeChange() {
         const selectedName = document.getElementById('sale-prod-name').value;
         const selectedSize = document.getElementById('sale-prod-size').value;
@@ -425,14 +476,12 @@
         });
         thickSelect.disabled = false;
 
-        // Otomatis pilih jika hanya ada 1 pilihan ketebalan
         if (uniqueThicks.length === 1) {
             thickSelect.value = uniqueThicks[0];
             onKasirThickChange();
         }
     }
 
-    // 4. Ketika Ketebalan Dipilih -> Tentukan Produk & Auto-fill Harga
     function onKasirThickChange() {
         const selectedName = document.getElementById('sale-prod-name').value;
         const selectedSize = document.getElementById('sale-prod-size').value;
@@ -668,4 +717,9 @@
 </script>
 
 </body>
-</html>
+</html>'''
+
+with open("kasir.html", "w", encoding="utf-8") as f:
+    f.write(kasir_html)
+
+print("Saved kasir.html successfully.")
