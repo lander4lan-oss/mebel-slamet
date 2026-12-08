@@ -177,8 +177,8 @@
                 🔤 Urutkan Nama <span id="sort-icon">▲</span>
             </button>
             <button type="button" class="btn-sm" style="background: #0284c7; color: white; padding: 6px 12px;" onclick="syncCostFromSpreadsheet()">
-    🔄 Sinkron Harga Modal (Kolom H)
-</button>
+                🔄 Sinkron Harga Modal (Kolom H)
+            </button>
         </div>
 
         <div style="overflow-x: auto;">
@@ -253,75 +253,75 @@
     });
 
     async function syncCostFromSpreadsheet() {
-    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('TEMPEL_URL')) {
-        alert('Silakan isi APPS_SCRIPT_URL terlebih dahulu.');
-        return;
-    }
-
-    try {
-        const res = await fetch(APPS_SCRIPT_URL);
-        const data = await res.json();
-        if (data.status !== 'ok' || !Array.isArray(data.products)) {
-            throw new Error(data.message || 'Respons spreadsheet tidak valid.');
+        if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('TEMPEL_URL')) {
+            alert('Silakan isi APPS_SCRIPT_URL terlebih dahulu.');
+            return;
         }
 
-        data.products.forEach(sheetItem => {
-            const idx = products.findIndex(p =>
-                p.name.trim().toLowerCase() === sheetItem.name.trim().toLowerCase() &&
-                (p.size || '-').trim().toLowerCase() === (sheetItem.size || '-').trim().toLowerCase() &&
-                (p.thickness || '-').trim().toLowerCase() === (sheetItem.thickness || '-').trim().toLowerCase()
-            );
-
-            if (idx > -1) {
-                // Kolom H dipakai sebagai harga modal (referensi keuntungan)
-                products[idx].cost = sheetItem.cost;
-                if (sheetItem.code) products[idx].code = sheetItem.code;
-                // Harga jual tetap ditentukan di aplikasi web
-                if (!products[idx].price || products[idx].price <= 0) {
-                    products[idx].price = sheetItem.cost;
-                }
-            } else {
-                products.push({
-                    code: sheetItem.code || '',
-                    name: sheetItem.name,
-                    size: sheetItem.size || '-',
-                    thickness: sheetItem.thickness || '-',
-                    cost: sheetItem.cost,
-                    price: sheetItem.cost, // Silakan atur harga jual di aplikasi web
-                    stock: sheetItem.stock || 0
-                });
+        try {
+            const res = await fetch(APPS_SCRIPT_URL);
+            const data = await res.json();
+            if (data.status !== 'ok' || !Array.isArray(data.products)) {
+                throw new Error(data.message || 'Respons spreadsheet tidak valid.');
             }
-        });
 
-        await db.ref('products').set(products);
-        alert('Harga modal (Kolom H) berhasil disinkronkan ke aplikasi!');
-    } catch (err) {
-        alert('Gagal sinkronisasi: ' + err.message);
+            data.products.forEach(sheetItem => {
+                const idx = products.findIndex(p =>
+                    p.name.trim().toLowerCase() === sheetItem.name.trim().toLowerCase() &&
+                    (p.size || '-').trim().toLowerCase() === (sheetItem.size || '-').trim().toLowerCase() &&
+                    (p.thickness || '-').trim().toLowerCase() === (sheetItem.thickness || '-').trim().toLowerCase()
+                );
+
+                if (idx > -1) {
+                    // Kolom H dipakai sebagai harga modal (referensi keuntungan)
+                    products[idx].cost = sheetItem.cost;
+                    if (sheetItem.code) products[idx].code = sheetItem.code;
+                    // Harga jual tetap ditentukan di aplikasi web
+                    if (!products[idx].price || products[idx].price <= 0) {
+                        products[idx].price = sheetItem.cost;
+                    }
+                } else {
+                    products.push({
+                        code: sheetItem.code || '',
+                        name: sheetItem.name,
+                        size: sheetItem.size || '-',
+                        thickness: sheetItem.thickness || '-',
+                        cost: sheetItem.cost,
+                        price: sheetItem.cost, // Silakan atur harga jual di aplikasi web
+                        stock: sheetItem.stock || 0
+                    });
+                }
+            });
+
+            await db.ref('products').set(products);
+            alert('Harga modal (Kolom H) berhasil disinkronkan ke aplikasi!');
+        } catch (err) {
+            alert('Gagal sinkronisasi: ' + err.message);
+        }
     }
-}
 
     function kirimBarangMasukKeSheet(product, qtyMasuk) {
-    if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('TEMPEL_URL')) return;
-    if (!qtyMasuk || qtyMasuk <= 0) return;
+        if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('TEMPEL_URL')) return;
+        if (!qtyMasuk || qtyMasuk <= 0) return;
 
-    const now = new Date();
-    const dateStr = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        const now = new Date();
+        const dateStr = now.toLocaleDateString('id-ID') + ' ' + now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 
-    fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            action: 'barang_masuk',
-            date: dateStr,
-            code: product.code || '',
-            name: product.name,
-            size: product.size || '-',
-            thickness: product.thickness || '-',
-            qty: qtyMasuk
-        })
-    }).catch(err => console.error('Gagal kirim barang masuk:', err));
-}
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                action: 'barang_masuk',
+                date: dateStr,
+                code: product.code || '',
+                name: product.name,
+                size: product.size || '-',
+                thickness: product.thickness || '-',
+                qty: qtyMasuk
+            })
+        }).catch(err => console.error('Gagal kirim barang masuk:', err));
+    }
 
     function logout() { auth.signOut(); }
 
@@ -416,7 +416,11 @@
     function addStockOnly(index) {
         const p = products[index];
         const thickStr = p.thickness && p.thickness !== '-' ? `, Tebal: ${p.thickness}` : '';
-        const inputStr = prompt(`Tambah Stok Masuk:\n"${p.name}" (Ukuran: ${p.size || '-'}${thickStr})\nStok saat ini: ${p.stock}\n\nMasukkan jumlah unit yang akan ditambahkan:`, '1');
+        const inputStr = prompt(`Tambah Stok Masuk:
+"${p.name}" (Ukuran: ${p.size || '-'}${thickStr})
+Stok saat ini: ${p.stock}
+
+Masukkan jumlah unit yang akan ditambahkan:`, '1');
         
         if (inputStr === null) return;
 
@@ -428,6 +432,7 @@
 
         products[index].stock += qtyToAdd;
         db.ref('products').set(products);
+        kirimBarangMasukKeSheet(products[index], qtyToAdd);
     }
 
     function editProduct(index) {
@@ -464,7 +469,8 @@
         const stock = parseInt(document.getElementById('prod-stock').value);
 
         if (editingIndex > -1) {
-            products[editingIndex] = { name, size, thickness, cost, price, stock };
+            const existingCode = products[editingIndex].code || '';
+            products[editingIndex] = { code: existingCode, name, size, thickness, cost, price, stock };
         } else {
             const existingIndex = products.findIndex(p => 
                 p.name.toLowerCase() === name.toLowerCase() && 
@@ -476,8 +482,11 @@
                 products[existingIndex].cost = cost;
                 products[existingIndex].price = price;
                 products[existingIndex].stock += stock;
+                kirimBarangMasukKeSheet(products[existingIndex], stock);
             } else {
-                products.push({ name, size, thickness, cost, price, stock });
+                const newProd = { code: '', name, size, thickness, cost, price, stock };
+                products.push(newProd);
+                kirimBarangMasukKeSheet(newProd, stock);
             }
         }
 
